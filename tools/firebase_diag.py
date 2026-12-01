@@ -55,3 +55,19 @@ call("cleanup chunk", "DELETE", f"{base}/blobs/{bid}/chunks/0", headers=A)
 call("cleanup blob", "DELETE", f"{base}/blobs/{bid}", headers=A)
 call("list songs", "GET", f"{base}/rooms/main/music?pageSize=20", headers=A)
 call("list blobs (kind/size)", "GET", f"{base}/blobs?pageSize=50&mask.fieldPaths=kind&mask.fieldPaths=size&mask.fieldPaths=chunks&mask.fieldPaths=ownerUid", headers=A)
+
+# Admin-login test: mimics exactly what the app does when entering the admin password.
+import time as _time
+_proof = "diagproof" + str(int(_time.time()))
+_wrong_commit = {"writes": [
+    {"update": {"name": f"projects/{PROJECT}/databases/(default)/documents/clearAuth/{_proof}",
+                "fields": {"key": {"stringValue": "WRONGPASS_TEST_" + str(_time.time())}, "by": {"stringValue": uid}}},
+     "updateTransforms": [{"fieldPath": "at", "setToServerValue": "REQUEST_TIME"}]},
+    {"update": {"name": f"projects/{PROJECT}/databases/(default)/documents/config/admin",
+                "fields": {"uid": {"stringValue": uid}, "proof": {"stringValue": _proof}}},
+     "updateTransforms": [{"fieldPath": "at", "setToServerValue": "REQUEST_TIME"}]},
+]}
+call("admin login w/ WRONG password (expect 403)", "POST",
+     f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents:commit", _wrong_commit, A)
+
+call("read config/admin without auth header", "GET", f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents/config/admin")
